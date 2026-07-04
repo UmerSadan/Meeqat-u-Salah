@@ -1,0 +1,1476 @@
+/* ═══════════════════════════════════════════════════════════════════
+   PRAYER ATMOSPHERE — Full-screen immersive environmental viewer
+   GlobalPrayTime · Dynamic Atmospheric State Machine
+   Transition: all 1.2s cubic-bezier(0.4, 0, 0.2, 1)
+═══════════════════════════════════════════════════════════════════ */
+
+/* ── Overlay Shell ──────────────────────────────────────────────── */
+.atm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(30px);
+  transition: opacity 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+              transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.atm-overlay--open {
+  opacity: 1;
+  pointer-events: all;
+  transform: translateY(0);
+}
+
+/* ── Sky Background ─────────────────────────────────────────────── */
+.atm-sky {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+/* ── Sky Glow Overlay ───────────────────────────────────────────── */
+.atm-sky-glow {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* ── Stars ──────────────────────────────────────────────────────── */
+.atm-stars {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.atm-star {
+  position: absolute;
+  border-radius: 50%;
+  background: #ffffff;
+  animation: starTwinkle 3s ease-in-out infinite alternate;
+  box-shadow: 0 0 3px rgba(255,255,255,0.8);
+}
+
+@keyframes starTwinkle {
+  0%   { opacity: 0.3; transform: scale(0.8); }
+  100% { opacity: 1;   transform: scale(1.15); }
+}
+
+/* ── Horizon Glow ───────────────────────────────────────────────── */
+.atm-horizon-glow {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 40%;
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* ── Ground ─────────────────────────────────────────────────────── */
+.atm-ground {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 120px;
+  z-index: 4;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.3) 40%,
+    rgba(0, 0, 0, 0.7) 80%,
+    rgba(0, 0, 0, 0.9) 100%
+  );
+  pointer-events: none;
+}
+
+/* ── Sun ────────────────────────────────────────────────────────── */
+.atm-sun {
+  position: absolute;
+  width: 80px;
+  height: 80px;
+  transform: translate(-50%, -50%);
+  z-index: 5;
+  pointer-events: none;
+}
+
+.atm-sun__corona {
+  position: absolute;
+  inset: -40px;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    var(--sun-glow, rgba(255,200,80,0.5)) 0%,
+    transparent 70%
+  );
+  animation: sunPulse 4s ease-in-out infinite alternate;
+}
+
+.atm-sun__halo {
+  position: absolute;
+  inset: -20px;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    var(--sun-glow, rgba(255,200,80,0.6)) 0%,
+    transparent 65%
+  );
+}
+
+.atm-sun__body {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--sun-color, rgba(255,248,200,1));
+  box-shadow:
+    0 0 20px 8px var(--sun-glow, rgba(255,200,80,0.8)),
+    0 0 60px 20px var(--sun-glow, rgba(255,200,80,0.4)),
+    inset 0 0 10px rgba(255,255,255,0.6);
+}
+
+/* Sun rays */
+.atm-sun__ray {
+  position: absolute;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--sun-glow, rgba(255,200,80,0.7));
+  transform-origin: bottom center;
+  top: 50%;
+  left: 50%;
+  animation: rayRotate 20s linear infinite;
+}
+
+.atm-sun__ray--1 { height: 40px; margin-top: -88px; margin-left: -1px; transform: rotate(0deg); animation-delay: 0s; }
+.atm-sun__ray--2 { height: 32px; margin-top: -80px; margin-left: -1px; transform: rotate(90deg); animation-delay: 0s; }
+.atm-sun__ray--3 { height: 40px; margin-top: -88px; margin-left: -1px; transform: rotate(45deg); animation-delay: 0s; }
+.atm-sun__ray--4 { height: 32px; margin-top: -80px; margin-left: -1px; transform: rotate(135deg); animation-delay: 0s; }
+
+@keyframes sunPulse {
+  0%   { transform: scale(0.9); opacity: 0.7; }
+  100% { transform: scale(1.1); opacity: 1; }
+}
+
+@keyframes rayRotate {
+  from { transform: rotate(var(--start-angle, 0deg)); }
+  to   { transform: rotate(calc(var(--start-angle, 0deg) + 360deg)); }
+}
+
+/* ── Moon ───────────────────────────────────────────────────────── */
+.atm-moon {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 5;
+  pointer-events: none;
+}
+
+.atm-moon__glow {
+  position: absolute;
+  inset: -30px;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(200, 220, 255, 0.25) 0%,
+    transparent 70%
+  );
+  animation: moonGlow 5s ease-in-out infinite alternate;
+}
+
+.atm-moon__body {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 35% 35%, #f0f0e8, #c8c8b8 60%, #a0a090 100%);
+  box-shadow:
+    inset -6px -4px 12px rgba(80,80,70,0.5),
+    0 0 20px rgba(200,220,255,0.3),
+    0 0 40px rgba(180,200,255,0.12);
+  overflow: hidden;
+}
+
+/* Crater details */
+.atm-moon__crater {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(80,80,70,0.3);
+  box-shadow: inset 1px 1px 2px rgba(0,0,0,0.4);
+}
+.atm-moon__crater--1 { width: 12px; height: 12px; top: 15px; left: 20px; }
+.atm-moon__crater--2 { width: 8px;  height: 8px;  top: 32px; left: 38px; }
+.atm-moon__crater--3 { width: 6px;  height: 6px;  top: 14px; left: 42px; }
+.atm-moon__crater--4 { width: 10px; height: 10px; top: 38px; left: 12px; }
+
+/* Crescent shadow overlay */
+.atm-moon__crescent-shadow {
+  position: absolute;
+  width: 48px;
+  height: 64px;
+  border-radius: 50%;
+  background: rgba(0,0,0,0.7);
+  top: 0;
+  left: 20px;
+  box-shadow: 0 0 8px rgba(0,0,0,0.5);
+}
+
+.atm-moon--crescent .atm-moon__body {
+  width: 56px;
+  height: 56px;
+}
+
+@keyframes moonGlow {
+  0%   { opacity: 0.7; transform: scale(0.95); }
+  100% { opacity: 1;   transform: scale(1.05); }
+}
+
+/* ── Close Button ───────────────────────────────────────────────── */
+.atm-close-btn {
+  position: absolute;
+  top: 1.5rem;
+  right: 1.5rem;
+  z-index: 20;
+  background: rgba(0,0,0,0.35);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  color: rgba(255,255,255,0.8);
+}
+
+.atm-close-btn:hover {
+  background: rgba(255,255,255,0.15);
+  border-color: rgba(255,255,255,0.35);
+  transform: scale(1.08);
+}
+
+.atm-close-icon {
+  font-size: 1.5rem;
+  line-height: 1;
+  display: block;
+  margin-top: -2px;
+}
+
+/* ── Info Panel ─────────────────────────────────────────────────── */
+.atm-info-panel {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 15;
+  text-align: center;
+  padding: 2rem;
+  width: min(580px, 90vw);
+}
+
+.atm-mosque-info {
+  margin-bottom: 1.5rem;
+  opacity: 0.85;
+}
+
+.atm-mosque-name {
+  font-size: clamp(0.85rem, 2vw, 1.1rem);
+  font-weight: 700;
+  color: rgba(255,255,255,0.95);
+  letter-spacing: 0.04em;
+  text-shadow: 0 2px 8px rgba(0,0,0,0.8);
+  background: rgba(0,0,0,0.25);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 20px;
+  padding: 0.35rem 1.1rem;
+  display: inline-block;
+  margin-bottom: 0.3rem;
+}
+
+.atm-mosque-city {
+  font-size: 0.78rem;
+  color: rgba(255,255,255,0.6);
+  text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+}
+
+/* Active Prayer Display */
+.atm-active-prayer {
+  text-align: center;
+}
+
+.atm-active-arabic {
+  font-family: 'Amiri', serif;
+  font-size: clamp(3rem, 8vw, 5.5rem);
+  font-weight: 700;
+  text-shadow: 0 4px 20px rgba(0,0,0,0.8), 0 0 40px currentColor;
+  line-height: 1.1;
+  letter-spacing: 0.03em;
+  animation: fadeUpIn 0.6s ease;
+}
+
+.atm-active-name {
+  font-size: clamp(1.4rem, 3vw, 2.2rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin-top: 0.2rem;
+  text-shadow: 0 3px 12px rgba(0,0,0,0.7);
+  animation: fadeUpIn 0.65s ease;
+}
+
+.atm-active-label {
+  font-size: clamp(0.75rem, 1.5vw, 0.92rem);
+  color: rgba(255,255,255,0.65);
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  margin-top: 0.25rem;
+  text-shadow: 0 1px 6px rgba(0,0,0,0.8);
+  animation: fadeUpIn 0.7s ease;
+}
+
+.atm-active-time {
+  font-size: clamp(2.5rem, 7vw, 4.5rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  margin-top: 0.8rem;
+  text-shadow: 0 4px 16px rgba(0,0,0,0.8), 0 0 30px currentColor;
+  font-variant-numeric: tabular-nums;
+  animation: fadeUpIn 0.72s ease;
+}
+
+.atm-active-desc {
+  font-size: clamp(0.72rem, 1.4vw, 0.85rem);
+  color: rgba(255,255,255,0.5);
+  margin-top: 0.65rem;
+  font-style: italic;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+  animation: fadeUpIn 0.78s ease;
+}
+
+@keyframes fadeUpIn {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Prayer Carousel ─────────────────────────────────────────────── */
+.atm-prayer-carousel-wrapper {
+  position: absolute;
+  bottom: 5rem;
+  left: 0;
+  right: 0;
+  z-index: 15;
+  overflow: hidden;
+}
+
+.atm-prayer-carousel {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.75rem 2rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.atm-prayer-carousel::-webkit-scrollbar { display: none; }
+
+.atm-prayer-slide {
+  flex: 0 0 auto;
+  background: rgba(0,0,0,0.3);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 16px;
+  padding: 0.85rem 1.25rem;
+  cursor: pointer;
+  transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  text-align: center;
+  min-width: 100px;
+  position: relative;
+  overflow: hidden;
+}
+
+.atm-prayer-slide:hover {
+  background: rgba(255,255,255,0.12);
+  border-color: rgba(255,255,255,0.25);
+  transform: translateY(-3px);
+}
+
+.atm-prayer-slide--active {
+  background: rgba(255,255,255,0.18) !important;
+  border-color: rgba(255,255,255,0.35) !important;
+  transform: translateY(-5px) scale(1.04);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.4), 0 0 20px rgba(255,255,255,0.08);
+}
+
+.atm-slide-inner {
+  position: relative;
+  z-index: 1;
+}
+
+.atm-slide-arabic {
+  font-family: 'Amiri', serif;
+  font-size: 1.1rem;
+  color: rgba(255,255,255,0.9);
+  margin-bottom: 0.2rem;
+}
+
+.atm-slide-name {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: rgba(255,255,255,0.85);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.atm-slide-label {
+  font-size: 0.62rem;
+  color: rgba(255,255,255,0.45);
+  margin-top: 0.15rem;
+}
+
+.atm-slide-time {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: rgba(255,255,255,0.9);
+  font-variant-numeric: tabular-nums;
+  margin-top: 0.4rem;
+}
+
+.atm-slide-indicator {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 2px;
+  background: rgba(255,255,255,0.7);
+  border-radius: 2px;
+  transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.atm-slide-indicator.active {
+  width: 70%;
+}
+
+/* ── Bottom Instruction ─────────────────────────────────────────── */
+.atm-instruction {
+  position: absolute;
+  bottom: 1.5rem;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 0.72rem;
+  color: rgba(255,255,255,0.3);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  z-index: 15;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   USER BAR — Sleek live-clock bar above the mosque listings
+═══════════════════════════════════════════════════════════════════ */
+
+.user-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.85rem 1.5rem;
+  margin-bottom: 1.5rem;
+  background: rgba(26, 36, 32, 0.7);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 20px;
+  box-shadow:
+    0 4px 24px rgba(0,0,0,0.35),
+    inset 0 1px 0 rgba(255,255,255,0.05);
+  transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  overflow: visible;
+  flex-wrap: wrap;
+}
+
+.user-bar::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(34,197,94,0.35), rgba(245,158,11,0.25), transparent);
+  pointer-events: none;
+}
+
+.user-bar--hidden {
+  opacity: 0;
+  transform: translateY(-8px);
+  pointer-events: none;
+}
+
+/* Left Section */
+.user-bar__left {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 120px;
+}
+
+.user-bar__location {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.user-bar__loc-icon {
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+
+.user-bar__loc-text {
+  font-size: 0.78rem;
+  color: rgba(255,255,255,0.55);
+  font-weight: 500;
+}
+
+.user-bar__mosque {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: rgba(255,255,255,0.9);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 180px;
+}
+
+/* Center (clickable) */
+.user-bar__center {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  cursor: pointer;
+  padding: 0.5rem 1.25rem;
+  border-radius: 14px;
+  border: 1px solid rgba(255,255,255,0.06);
+  background: rgba(0,0,0,0.15);
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  flex-wrap: wrap;
+}
+
+.user-bar__center:hover {
+  background: rgba(34,197,94,0.07);
+  border-color: rgba(34,197,94,0.25);
+  box-shadow: 0 0 16px rgba(34,197,94,0.1);
+}
+
+.user-bar__clock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.user-bar__time {
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: rgba(255,255,255,0.95);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.user-bar__date {
+  font-size: 0.68rem;
+  color: rgba(255,255,255,0.4);
+  margin-top: 0.2rem;
+  letter-spacing: 0.04em;
+}
+
+/* Prayer Info in Center */
+.user-bar__prayer-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.user-bar__current-prayer {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.user-bar__prayer-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 6px rgba(34,197,94,0.8);
+  animation: pulseDot 2s ease-in-out infinite;
+  flex-shrink: 0;
+}
+
+@keyframes pulseDot {
+  0%, 100% { box-shadow: 0 0 6px rgba(34,197,94,0.8); transform: scale(1); }
+  50%       { box-shadow: 0 0 12px rgba(34,197,94,1); transform: scale(1.2); }
+}
+
+.user-bar__prayer-label {
+  font-size: 0.72rem;
+  color: rgba(255,255,255,0.45);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.user-bar__prayer-name {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #4ade80;
+}
+
+.user-bar__next-prayer {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.user-bar__next-label {
+  font-size: 0.68rem;
+  color: rgba(255,255,255,0.35);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.user-bar__next-name {
+  font-size: 0.8rem;
+  color: rgba(255,255,255,0.6);
+  font-weight: 600;
+}
+
+.user-bar__next-time {
+  font-size: 0.8rem;
+  color: #f59e0b;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* CTA pill */
+.user-bar__cta {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  color: rgba(34,197,94,0.7);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  margin-left: auto;
+  white-space: nowrap;
+  transition: color 0.2s;
+}
+
+.user-bar__center:hover .user-bar__cta {
+  color: #4ade80;
+}
+
+/* Right: Mini timings */
+.user-bar__right {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.user-bar__mini-time {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.35rem 0.55rem;
+  background: rgba(0,0,0,0.2);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 8px;
+  min-width: 46px;
+  transition: all 0.3s ease;
+}
+
+.user-bar__mini-time--active {
+  background: rgba(34,197,94,0.1);
+  border-color: rgba(34,197,94,0.3);
+  box-shadow: 0 0 10px rgba(34,197,94,0.12);
+}
+
+.user-bar__mini-label {
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: rgba(255,255,255,0.35);
+  text-transform: uppercase;
+  margin-bottom: 0.15rem;
+}
+
+.user-bar__mini-time--active .user-bar__mini-label {
+  color: #4ade80;
+}
+
+.user-bar__mini-value {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: rgba(255,255,255,0.75);
+  font-variant-numeric: tabular-nums;
+}
+
+.user-bar__mini-time--active .user-bar__mini-value {
+  color: #4ade80;
+}
+
+/* ── Responsive ────────────────────────────────────────────────── */
+@media (max-width: 900px) {
+  .user-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .user-bar__center {
+    flex-wrap: nowrap;
+  }
+
+  .user-bar__right {
+    justify-content: center;
+  }
+
+  .atm-info-panel {
+    top: 45%;
+  }
+}
+
+@media (max-width: 600px) {
+  .user-bar {
+    padding: 0.7rem 1rem;
+    border-radius: 14px;
+  }
+
+  .user-bar__mosque {
+    max-width: 100%;
+  }
+
+  .user-bar__center {
+    gap: 0.75rem;
+    padding: 0.4rem 0.85rem;
+  }
+
+  .user-bar__time {
+    font-size: 1.1rem;
+  }
+
+  .user-bar__right {
+    display: none; /* Hidden on mobile to save space */
+  }
+
+  .atm-prayer-carousel {
+    padding: 0.5rem 1rem;
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+  }
+
+  .atm-prayer-slide {
+    min-width: 85px;
+  }
+
+  .atm-info-panel {
+    top: 42%;
+    padding: 1rem;
+  }
+
+  .atm-active-arabic {
+    font-size: 2.8rem;
+  }
+
+  .atm-active-time {
+    font-size: 2.5rem;
+  }
+
+  .atm-close-btn {
+    top: 1rem;
+    right: 1rem;
+    width: 38px;
+    height: 38px;
+  }
+}
+
+/* ── Embedded Atmosphere Background ── */
+.atm-embedded {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.atm-embedded__vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, rgba(11, 15, 14, 0.1) 0%, rgba(11, 15, 14, 0.75) 100%);
+  pointer-events: none;
+  z-index: 6;
+}
+
+/* Clouds Floating Animations */
+.atm-clouds {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  transition: opacity 2.5s ease-in-out;
+}
+
+.atm-cloud {
+  position: absolute;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 100px;
+  filter: blur(24px);
+}
+
+.atm-cloud--1 {
+  width: 250px;
+  height: 60px;
+  top: 10%;
+  left: -280px;
+  animation: floatCloudLeftToRight 80s linear infinite;
+}
+
+.atm-cloud--2 {
+  width: 350px;
+  height: 80px;
+  top: 25%;
+  right: -380px;
+  animation: floatCloudRightToLeft 110s linear infinite;
+}
+
+.atm-cloud--3 {
+  width: 200px;
+  height: 50px;
+  top: 45%;
+  left: -220px;
+  animation: floatCloudLeftToRight 65s linear infinite;
+}
+
+@keyframes floatCloudLeftToRight {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(calc(100vw + 500px));
+  }
+}
+
+@keyframes floatCloudRightToLeft {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(calc(-100vw - 600px));
+  }
+}
+
+/* ── Mosque Selector Dropdown Styling ── */
+.user-bar__selector {
+  position: relative;
+  margin-top: 0.25rem;
+}
+
+.user-bar__selector-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.65rem;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 20px;
+  color: var(--t2);
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.user-bar__selector-btn:hover {
+  background: rgba(34, 197, 94, 0.15);
+  border-color: rgba(34, 197, 94, 0.3);
+  color: var(--t1);
+}
+
+.user-bar__selector-arrow {
+  font-size: 0.6rem;
+  opacity: 0.7;
+}
+
+.user-bar__selector-dropdown {
+  position: fixed;
+  z-index: 9999;
+  min-width: 260px;
+  max-height: 320px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(34,197,94,0.3) transparent;
+  background: rgba(14, 20, 18, 0.98);
+  backdrop-filter: blur(30px);
+  -webkit-backdrop-filter: blur(30px);
+  border: 1px solid rgba(34, 197, 94, 0.2);
+  border-radius: 14px;
+  box-shadow:
+    0 20px 60px rgba(0, 0, 0, 0.7),
+    0 0 0 1px rgba(255, 255, 255, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  animation: dropdownFadeIn 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.user-bar__selector-header {
+  padding: 0.5rem 0.75rem;
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: rgba(255, 255, 255, 0.4);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.user-bar__selector-item {
+  padding: 0.6rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.user-bar__selector-item:hover {
+  background: rgba(34, 197, 94, 0.12);
+}
+
+.user-bar__selector-item--active {
+  background: rgba(34, 197, 94, 0.2);
+  border-left: 3px solid var(--green);
+}
+
+.user-bar__sel-name {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--t1);
+}
+
+.user-bar__sel-city {
+  font-size: 0.65rem;
+  color: rgba(255, 255, 255, 0.5);
+  margin-top: 0.1rem;
+}
+
+@keyframes dropdownFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   SCROLLABLE ATMOSPHERE SCENES
+   Full-page journey — scroll up/down between prayer time views
+═══════════════════════════════════════════════════════════════════ */
+
+/* ── Scrollable inner container ── */
+.atm-scroll-container {
+  position: absolute;
+  inset: 0;
+  overflow-y: scroll;
+  overflow-x: hidden;
+  scroll-snap-type: y mandatory;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.atm-scroll-container::-webkit-scrollbar { display: none; }
+
+/* ── Individual prayer scene ── */
+.atm-scene {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+.atm-scene .atm-sky {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 0;
+  will-change: transform;
+}
+
+.atm-scene .atm-sky-glow {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.atm-scene .atm-stars,
+.atm-scene .atm-horizon-glow,
+.atm-scene .atm-sun,
+.atm-scene .atm-moon,
+.atm-scene .atm-clouds {
+  z-index: 2;
+}
+
+/* ── Parallax Ground Layer ── */
+.atm-scene-ground {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 200px;
+  z-index: 5;
+  will-change: transform;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.25) 30%,
+    rgba(0, 0, 0, 0.6) 65%,
+    rgba(0, 0, 0, 0.9) 100%
+  );
+  pointer-events: none;
+}
+
+/* ── Scene Info Card (centered on each screen) ── */
+.atm-scene-info {
+  position: absolute;
+  z-index: 20;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  pointer-events: none;
+  padding: 2rem 2.5rem;
+  border-radius: 20px;
+  background: rgba(0, 0, 0, 0.2);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  min-width: 280px;
+  max-width: 460px;
+  animation: sceneInfoFadeIn 0.8s ease both;
+}
+
+@keyframes sceneInfoFadeIn {
+  from { opacity: 0; transform: translate(-50%, calc(-50% + 20px)); }
+  to   { opacity: 1; transform: translate(-50%, -50%); }
+}
+
+.atm-scene-arabic {
+  font-family: var(--font-ar, 'Amiri', serif);
+  font-size: 3.8rem;
+  font-weight: 700;
+  line-height: 1;
+  margin-bottom: 0.5rem;
+  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.5);
+  letter-spacing: 0.02em;
+}
+
+.atm-scene-name {
+  font-size: 2.2rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  margin-bottom: 0.3rem;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.4);
+}
+
+.atm-scene-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.55);
+  margin-bottom: 1.2rem;
+}
+
+.atm-scene-time {
+  font-size: 3.2rem;
+  font-weight: 300;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.5);
+  margin-bottom: 0.8rem;
+  line-height: 1;
+}
+
+.atm-scene-desc {
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.65);
+  line-height: 1.5;
+  font-style: italic;
+  margin-bottom: 0.5rem;
+}
+
+.atm-scene-clock-note {
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.35);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* ── Scene counter (bottom right) ── */
+.atm-scene-index {
+  position: absolute;
+  z-index: 20;
+  bottom: 2rem;
+  right: 2rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: rgba(255, 255, 255, 0.3);
+  text-transform: uppercase;
+}
+
+/* ── Mosque info floating top-left ── */
+.atm-floating-mosque {
+  position: fixed;
+  z-index: 2010;
+  top: 1.8rem;
+  left: 2rem;
+  pointer-events: none;
+}
+
+.atm-floating-mosque .atm-mosque-name {
+  font-size: 1rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.9);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+}
+
+.atm-floating-mosque .atm-mosque-city {
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+/* ── Dot navigation on the right side ── */
+.atm-prayer-dots {
+  position: fixed;
+  z-index: 2010;
+  right: 1.8rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  align-items: flex-end;
+}
+
+.atm-prayer-dot {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  flex-direction: row-reverse;
+}
+
+.atm-prayer-dot::before {
+  content: '';
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.3);
+  transition: all 0.35s ease;
+  flex-shrink: 0;
+}
+
+.atm-prayer-dot.active::before {
+  background: rgba(255, 255, 255, 0.95);
+  width: 10px;
+  height: 10px;
+  box-shadow: 0 0 12px rgba(255, 255, 255, 0.6);
+}
+
+.atm-dot-label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0);
+  transition: color 0.3s ease;
+  white-space: nowrap;
+}
+
+.atm-prayer-dot:hover .atm-dot-label,
+.atm-prayer-dot.active .atm-dot-label {
+  color: rgba(255, 255, 255, 0.75);
+}
+
+/* ── Scroll hint at top of overlay ── */
+.atm-scroll-hint {
+  position: fixed;
+  z-index: 2010;
+  bottom: 2.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  transition: opacity 0.6s ease;
+  pointer-events: none;
+}
+
+.atm-scroll-hint__text {
+  font-size: 0.72rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.4);
+  margin-bottom: 0.35rem;
+}
+
+.atm-scroll-hint__arrow {
+  font-size: 1.4rem;
+  color: rgba(255, 255, 255, 0.35);
+  animation: bounceDown 1.8s ease-in-out infinite;
+}
+
+@keyframes bounceDown {
+  0%, 100% { transform: translateY(0); }
+  50%       { transform: translateY(6px); }
+}
+
+/* ── Right-side Progress Track ── */
+.atm-progress-track {
+  position: absolute;
+  z-index: 30;
+  right: 1.5rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 200px;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+  overflow: visible;
+}
+
+.atm-progress-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  background: linear-gradient(180deg, rgba(255,255,255,0.8), rgba(255,255,255,0.35));
+  border-radius: 4px;
+  transition: height 0.35s ease;
+  min-height: 6px;
+}
+
+.atm-progress-pip {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.3);
+  border: 1.5px solid rgba(255, 255, 255, 0.2);
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.atm-progress-pip.active {
+  background: rgba(255, 255, 255, 0.95);
+  border-color: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.6);
+  width: 11px;
+  height: 11px;
+}
+
+.atm-progress-pip:hover {
+  background: rgba(255, 255, 255, 0.7);
+}
+
+/* ── Info panel transition fade ── */
+.atm-transitioning .atm-active-arabic,
+.atm-transitioning .atm-active-name,
+.atm-transitioning .atm-active-time {
+  animation: textSwap 0.9s ease both;
+}
+
+@keyframes textSwap {
+  0%   { opacity: 0.2; transform: translateY(8px); }
+  100% { opacity: 1;   transform: translateY(0); }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   MOSQUE SELECTION MODAL — Full-screen overlap view
+═══════════════════════════════════════════════════════════════════ */
+
+.mosque-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10000; /* Must overlay everything, including headers */
+  background: rgba(8, 12, 10, 0.75);
+  backdrop-filter: blur(15px);
+  -webkit-backdrop-filter: blur(15px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  animation: modalBackdropFadeIn 0.3s ease-out;
+}
+
+.mosque-modal-panel {
+  width: 100%;
+  max-width: 520px;
+  background: rgba(20, 28, 25, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 24px;
+  box-shadow: 
+    0 30px 70px rgba(0, 0, 0, 0.8),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  display: flex;
+  flex-direction: column;
+  max-height: 85vh;
+  overflow: hidden;
+  animation: modalPanelSlideUp 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.mosque-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 1.5rem 1.8rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.mosque-modal-title {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+
+.mosque-modal-icon {
+  font-size: 1.8rem;
+  background: rgba(34, 197, 94, 0.15);
+  padding: 0.6rem;
+  border-radius: 16px;
+  border: 1px solid rgba(34, 197, 94, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mosque-modal-heading {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--t1);
+  letter-spacing: -0.02em;
+}
+
+.mosque-modal-sub {
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.5);
+  margin-top: 0.2rem;
+}
+
+.mosque-modal-close {
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 2rem;
+  cursor: pointer;
+  line-height: 0.5;
+  padding: 0.5rem;
+  border-radius: 50%;
+  transition: all 0.2s;
+}
+
+.mosque-modal-close:hover {
+  color: var(--t1);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.mosque-modal-list {
+  padding: 1.2rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(34, 197, 94, 0.3) transparent;
+}
+
+.mosque-modal-list::-webkit-scrollbar {
+  width: 6px;
+}
+.mosque-modal-list::-webkit-scrollbar-thumb {
+  background: rgba(34, 197, 94, 0.3);
+  border-radius: 3px;
+}
+
+.mosque-modal-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.2rem;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  border-radius: 16px;
+  cursor: pointer;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.mosque-modal-item:hover {
+  background: rgba(34, 197, 94, 0.08);
+  border-color: rgba(34, 197, 94, 0.25);
+  transform: translateY(-2px);
+}
+
+.mosque-modal-item--active {
+  background: rgba(34, 197, 94, 0.15) !important;
+  border-color: rgba(34, 197, 94, 0.4) !important;
+  box-shadow: 0 4px 20px rgba(34, 197, 94, 0.1);
+}
+
+.mosque-modal-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.mosque-modal-item-name {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--t1);
+}
+
+.mosque-modal-item-location {
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.mosque-modal-item-check {
+  font-size: 1.1rem;
+  font-weight: 900;
+  color: var(--green);
+  background: rgba(34, 197, 94, 0.2);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@keyframes modalBackdropFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes modalPanelSlideUp {
+  from { opacity: 0; transform: translateY(30px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+

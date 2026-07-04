@@ -1,0 +1,50 @@
+# ─── Backend .gitignore ───────────────────────────────────────────────────────
+
+# Python virtual environment — huge, never commit
+venv/
+.venv/
+env/
+ENV/
+
+# Python bytecode cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyc
+*.pyo
+*.pyd
+
+# SQLite database — contains real data, use migrations/seeds instead
+*.db
+*.sqlite
+*.sqlite3
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Pytest / coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Build artifacts
+*.egg
+*.egg-info/
+build/
+dist/
+
+# Logs
+*.log
+logs/
+
+# Matplotlib figure cache
+*.png
+!README_assets/
+
+# OS
+.DS_Store
+Thumbs.db
